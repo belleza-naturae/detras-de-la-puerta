@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detrás de la puerta</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&family=Playfair+Display:ital,wght@1,400;1,700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <style>
+        body { font-family: 'Inter', sans-serif; scroll-behavior: smooth; color: #E0E0E0; }
+        h1, h2, blockquote, .font-serif { font-family: 'Playfair Display', serif; }
+        #experience-container { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: #1a1a1a; transition: background-color 2s ease; overflow: hidden; }
+        .scene { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; text-align: center; opacity: 0; visibility: hidden; transition: opacity 1.5s ease-in-out; }
+        .scene.active { opacity: 1; visibility: visible; }
+        #door { width: 200px; height: 350px; background-color: #6B4F4B; border: 12px solid #3E2C2A; border-radius: 6px; cursor: pointer; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.7); transition: transform 0.2s ease, box-shadow 0.3s ease; }
+        #door:hover { box-shadow: 0 0 60px rgba(255, 215, 0, 0.2); }
+        #door-handle { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; background-color: #B08D57; border-radius: 50%; border: 2px solid #3E2C2A; transition: background-color 0.5s ease, box-shadow 0.5s ease; }
+        #door-handle.glow { background-color: #FFD700; box-shadow: 0 0 20px #FFD700; }
+        .door-open-animation { transform-origin: left; animation: openTheDoor 2s forwards ease-in-out; }
+        @keyframes openTheDoor {
+            0% { transform: perspective(1200px) rotateY(0deg); }
+            100% { transform: perspective(1200px) rotateY(-110deg); }
+        }
+        .cta-button { background-color: rgba(255, 215, 0, 0.8); color: #1a1a1a; padding: 0.75rem 2rem; border-radius: 50px; font-weight: bold; cursor: pointer; transition: all 0.3s ease; margin-top: 2rem; border: 1px solid transparent; }
+        .cta-button:hover { background-color: transparent; border-color: #FFD700; color: #FFD700; }
+        .cta-button-dark { background-color: #3E2C2A; color: white; padding: 0.75rem 1.5rem; border-radius: 50px; font-weight: bold; cursor: pointer; transition: all 0.3s ease; margin-top: 2rem; border: 1px solid transparent; }
+        .cta-button-dark:hover { background-color: transparent; border-color: #3E2C2A; color: #3E2C2A; }
+        
+        /* --- ESTILOS PARA LA HISTORIA Y TEXTOS ANIMADOS --- */
+        .animated-text { margin-bottom: 1.5rem; opacity: 0; transform: translateY(20px); transition: opacity 1.5s, transform 1.5s; }
+        .animated-text.visible { opacity: 1; transform: translateY(0); }
+
+        /* --- ESTILOS PARA EL ESPACIO DE ESPERANZA --- */
+        #hope-space { background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%); }
+        #doors-container { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 3rem; padding: 2rem; padding-bottom: 180px; /* Reducido para quitar espacio de imagen */ overflow-y: auto; height: 100%;}
+        #keys-container { position: absolute; bottom: 0; left: 0; right: 0; background-color: rgba(0,0,0,0.5); padding: 1.5rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; backdrop-filter: blur(5px); }
+        .universal-key {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 96px;
+            height: 96px;
+            border-radius: 50%;
+            cursor: grab;
+            transition: all 0.3s ease;
+            background-color: rgba(176, 141, 87, 0.2);
+            color: #E0E0E0;
+            border: 2px solid transparent;
+        }
+        .universal-key:active { cursor: grabbing; }
+        .user-door { cursor: default; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; }
+        .user-door-text { color: white; margin-top: 8px; font-size: 12px; background-color: rgba(0,0,0,0.5); padding: 2px 8px; border-radius: 10px; text-align: center; max-width: 120px; }
+        .user-door.is-mine { filter: drop-shadow(0 0 15px #ffffff); }
+        .user-door.is-mine .user-door-text { color: #FFD700; }
+        .user-door.drag-over .hope-door { transform: scale(1.1); box-shadow: 0 0 30px #FFD700; }
+        .user-door.opened { animation: fadeOutAndShrink 1.5s forwards; }
+        @keyframes fadeOutAndShrink { to { opacity: 0; transform: scale(0.5); } }
+        
+        .hope-door { width: 120px; height: 210px; background-color: #6B4F4B; border: 8px solid #3E2C2A; border-radius: 6px; position: relative; box-shadow: 0 0 15px rgba(0,0,0,0.5); transition: all 0.3s ease; }
+        .hope-door-handle { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; background-color: #B08D57; border-radius: 50%; border: 2px solid #2d1e1c; }
+
+        /* --- ESTILOS PARA LAS FICHAS EXPANDIBLES --- */
+        .accordion-container { max-width: 48rem; width: 100%; }
+        .accordion-item { border-bottom: 1px solid rgba(255, 255, 255, 0.2); }
+        .accordion-header { cursor: pointer; padding: 1.5rem 1rem; display: flex; justify-content: space-between; align-items: center; }
+        .accordion-header:hover { background-color: rgba(255, 255, 255, 0.05); }
+        .accordion-header h3 { font-family: 'Playfair Display', serif; font-size: 1.5rem; text-align: left; }
+        .accordion-content { max-height: 0; overflow: hidden; transition: max-height 0.5s ease-out; text-align: left; padding: 0 1rem; }
+        .accordion-content p { margin-bottom: 1rem; line-height: 1.7; }
+        .accordion-item.active .accordion-content { max-height: 1000px; /* Suficiente para el texto más largo */ padding-bottom: 1.5rem; }
+        .accordion-arrow { transition: transform 0.3s ease; }
+        .accordion-item.active .accordion-arrow { transform: rotate(180deg); }
+
+        /* --- Estilos para la selección de habitación --- */
+        .room-button { background-color: transparent; border: 2px solid #3E2C2A; color: #3E2C2A; padding: 0.75rem; border-radius: 10px; transition: all 0.3s ease; text-align: center; }
+        .room-button:hover { background-color: #3E2C2A; color: white; }
+
+        /* Contenedor desplazable para móvil */
+        .scrollable-content-wrapper {
+            display: flex;
+            flex-direction: column;
+            max-height: 85vh;
+            width: 100%;
+            max-width: 48rem;
+        }
+        .scrollable-content {
+            overflow-y: auto;
+            flex-grow: 1;
+            padding: 0 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="experience-container">
+
+        <!-- Escena 0: Intro -->
+        <div id="scene-intro" class="scene active">
+             <!-- MARCA / LOGO -->
+            <div class="flex flex-col items-center mb-8">
+                <img src="https://i.imgur.com/dDYOrEm.png" alt="Detrás de la puerta Logo" class="w-72 h-auto rounded-lg mb-4" onerror="this.style.display='none'">
+                <h1 class="text-5xl font-serif text-amber-100 mt-4" style="text-shadow: 0 0 15px rgba(255,215,0,0.5);">Detrás de la puerta</h1>
+            </div>
+            <button id="start-button" class="cta-button">Comenzar</button>
+        </div>
+
+        <!-- Escena 1: La Puerta Inicial -->
+        <div id="scene-door" class="scene">
+            <svg class="w-16 h-16 mb-8 text-amber-300 opacity-90" style="filter: drop-shadow(0 0 10px rgba(255, 215, 0, 0.5));" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+            <h2 id="door-text" class="text-2xl mb-8 opacity-0 transition-opacity duration-1000">Estás frente a una puerta.</h2>
+            <div id="door"><div id="door-handle"></div></div>
+        </div>
+
+        <!-- Escena 2: La Metáfora -->
+        <div id="scene-metaphor" class="scene justify-center">
+            <div class="scrollable-content-wrapper">
+                <div class="scrollable-content">
+                    <h2 class="animated-text metaphor-text text-3xl md:text-5xl font-serif mb-8 text-amber-200">La Manija del Corazón</h2>
+                    <div id="metaphor-content">
+                        <p class="animated-text metaphor-text">Imagina que tu corazón es una casa con muchas habitaciones. Algunas están ordenadas y luminosas, otras cerradas con llave, llenas de polvo y recuerdos que no quieres que nadie vea.</p>
+                        <p class="animated-text metaphor-text">Jesús llega y se queda en la puerta principal. No forza la entrada, no rompe cerraduras, solo toca suavemente: toc, toc. A veces con una palabra que escuchas, a veces con una canción, otras con un silencio que te hace pensar.</p>
+                        <p class="animated-text metaphor-text">Cada toque es una invitación. No para juzgar el desorden, sino para ayudarte a limpiar, sanar y llenar de luz cada rincón. Pero la llave de esa puerta no está en sus manos… está en las tuyas.</p>
+                        <p class="animated-text metaphor-text">Él toca porque quiere entrar, pero la decisión de abrir es solo tuya.</p>
+                        <p class="animated-text metaphor-text font-serif italic text-2xl md:text-3xl text-amber-200">Y cuando lo haces, descubres que no viene como visitante, sino como amigo, como familia, como aquel que convierte la casa en un verdadero hogar.</p>
+                    </div>
+                </div>
+                <button id="metaphor-button" class="cta-button opacity-0 flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+        
+        <!-- Escena 3: Invitación -->
+        <div id="scene-invitation" class="scene">
+            <div class="max-w-3xl w-full flex flex-col items-center">
+                <blockquote class="text-2xl md:text-4xl font-serif italic text-amber-200 leading-relaxed">
+                    <p>Jesús toca a la puerta de tu corazón.</p>
+                    <p class="mt-4">No empuja, no obliga.</p>
+                    <p class="mt-4">La llave está en tus manos,</p>
+                    <p class="mt-4">y al abrirle, la vida se llena de luz.</p>
+                </blockquote>
+                <button id="invitation-button" class="cta-button">Abrir una habitación</button>
+            </div>
+        </div>
+
+        <!-- Escena 4: Crear Puerta -->
+        <div id="scene-create-door" class="scene">
+            <div class="max-w-4xl w-full flex flex-col items-center bg-white text-gray-800 p-8 rounded-lg shadow-2xl">
+                <p class="font-serif italic text-2xl mb-6">Escoge un cuarto donde has guardado cosas rotas</p>
+                <div id="room-selection-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 w-full">
+                    <!-- Las habitaciones se generarán aquí -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Escena 5: El Espacio de Esperanza -->
+        <div id="scene-hope" class="scene">
+            <div id="hope-instructions" class="absolute top-5 left-5 right-5 text-center bg-black/50 p-2 rounded-lg z-10">
+                <p>Estas son las habitaciones de todos. La tuya está iluminada.</p>
+                <p id="hope-action-text" class="font-bold text-amber-300">Elige una llave de ayuda y arrástrala a tu puerta para abrirla.</p>
+            </div>
+            <div id="hope-space" class="absolute top-0 left-0 w-full h-full">
+                <div id="doors-container" class="w-full h-full">
+                    <!-- Las puertas de los usuarios se insertarán aquí -->
+                </div>
+            </div>
+            <div id="keys-container">
+                <!-- Las llaves universales se insertarán aquí -->
+            </div>
+        </div>
+        
+        <!-- Escena 6: Puerta Abierta (NUEVO ORDEN) -->
+        <div id="scene-revelation" class="scene">
+            <div class="scrollable-content-wrapper">
+                <div class="scrollable-content">
+                    <h2 class="text-3xl md:text-5xl font-serif mb-6 text-amber-200">Puerta Abierta</h2>
+                    <p class="text-xl md:text-2xl mb-12">Al aceptar la ayuda, permites que Su voluntad se manifieste.</p>
+                    <blockquote class="text-2xl md:text-4xl italic mb-4">“¡Mira! Yo estoy a la puerta y llamo. Si oyes mi voz y abres la puerta, yo entraré y cenaremos juntos como amigos.”</blockquote>
+                    <cite class="block text-right not-italic text-xl mb-12">— Apocalipsis 3:20</cite>
+                    <blockquote class="text-2xl md:text-4xl italic mb-4">“Por eso volvió a decir: «Les digo la verdad, yo soy la puerta de las ovejas. (…) Yo soy la puerta; los que entren por medio de mí serán salvos. Entrarán y saldrán, y encontrarán pastos verdes».”</blockquote>
+                    <cite class="block text-right not-italic text-xl mb-12">— Juan 10:7, 9</cite>
+                </div>
+                <button id="revelation-continue-button" class="cta-button flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+
+        <!-- Escena 7: La Puerta del Reino (NUEVO ORDEN) -->
+        <div id="scene-kingdom" class="scene">
+            <div class="scrollable-content-wrapper">
+                <h2 class="text-3xl md:text-5xl font-serif mb-8 flex-shrink-0">La Puerta al Reino</h2>
+                <div class="accordion-container scrollable-content flex-grow">
+                    <!-- Ficha 1 -->
+                    <div class="accordion-item">
+                        <div class="accordion-header">
+                            <h3>Mateo 7:13-14</h3>
+                            <svg class="accordion-arrow w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div class="accordion-content">
+                            <p>“Ustedes pueden entrar en el reino de Dios solo a través de la puerta angosta. La carretera al infierno es amplia y la puerta es ancha para los muchos que escogen ese camino. Pero la puerta de acceso a la vida es muy angosta y el camino es difícil, y son solo unos pocos los que alguna vez lo encuentran.”</p>
+                        </div>
+                    </div>
+                    <!-- Ficha 2 -->
+                    <div class="accordion-item">
+                        <div class="accordion-header">
+                            <h3>Lucas 13:24</h3>
+                             <svg class="accordion-arrow w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div class="accordion-content">
+                           <p>“Esfuércense por entrar por la puerta angosta, porque les digo que muchos tratarán de entrar pero fracasarán.”</p>
+                        </div>
+                    </div>
+                    <!-- Ficha 3 -->
+                    <div class="accordion-item">
+                        <div class="accordion-header">
+                            <h3>Mateo 25:1-13</h3>
+                             <svg class="accordion-arrow w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div class="accordion-content">
+                            <p>“Entonces el reino de los cielos será como diez vírgenes que tomaron sus lámparas y salieron a recibir al novio. Cinco de ellas eran insensatas y cinco prudentes. Las insensatas tomaron sus lámparas, pero no llevaron aceite consigo; mas las prudentes tomaron aceite en sus vasijas, juntamente con sus lámparas.</p>
+                            <p>Y tardándose el novio, todas cabecearon y se durmieron. Y a la medianoche se oyó un clamor: ¡Aquí viene el novio; salid a recibirle! Entonces todas aquellas vírgenes se levantaron, y arreglaron sus lámparas. Y las insensatas dijeron a las prudentes: Dadnos de vuestro aceite; porque nuestras lámparas se apagan.</p>
+                            <p>Mas las prudentes respondieron diciendo: Para que no nos falte a nosotras y a vosotras, id más bien a los que venden, y comprad para vosotras mismas. Pero mientras ellas iban a comprar, vino el novio; y las que estaban preparadas entraron con él a las bodas; y se cerró la puerta.</p>
+                            <p>Después vinieron también las otras vírgenes, diciendo: ¡Señor, señor, ábrenos! Mas él, respondiendo, dijo: De cierto os digo, que no os conozco. Velad, pues, porque no sabéis el día ni la hora.”</p>
+                        </div>
+                    </div>
+                </div>
+                <button id="kingdom-button" class="cta-button flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+
+        <!-- Escena 8: Hágase tu Voluntad (NUEVO ORDEN) -->
+        <div id="scene-will" class="scene">
+            <div class="scrollable-content-wrapper">
+                <div id="will-content" class="scrollable-content flex-grow">
+                    <p class="animated-text will-text text-2xl md:text-4xl font-serif italic text-amber-200">"Hágase tu voluntad, como en el cielo, así también en la tierra."</p>
+                    <p class="animated-text will-text text-xl md:text-2xl leading-relaxed mt-8">Al orar así, como Jesús nos enseñó en el Padrenuestro, reconocemos el derecho de Dios a gobernar. Es una declaración de sumisión y confianza en que Él sabe lo que es mejor, alineando nuestra voluntad a la Suya, tal como lo hizo Jesús en Getsemaní.</p>
+                    <blockquote class="animated-text will-text text-xl md:text-2xl leading-relaxed my-8 border-l-4 border-amber-200 pl-4 italic text-left">
+                        Detrás de un "Que se haga tu voluntad" hay lágrimas, hay despedidas, van a surgir miedos, pero no te asustes: es Dios cambiando tus planes por su propósito.
+                    </blockquote>
+                    <p class="animated-text will-text text-xl md:text-2xl leading-relaxed">Esta no es una oración pasiva de resignación. Es un compromiso activo para colaborar con Su plan. Al abrir tu puerta a la ayuda de otros, permites que Su propósito se haga visible aquí, en la Tierra.</p>
+                </div>
+                <button id="will-continue-button" class="cta-button opacity-0 flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+        
+        <!-- Escena 9: El Testamento de Dios (NUEVO ORDEN) -->
+        <div id="scene-testament" class="scene">
+             <div class="scrollable-content-wrapper">
+                <div class="scrollable-content flex-grow">
+                    <h2 class="animated-text testament-text text-3xl md:text-5xl font-serif mb-6">El Testamento de Dios</h2>
+                    <p class="animated-text testament-text text-xl md:text-2xl leading-relaxed mb-8">Un testamento es el testimonio de la voluntad de una persona; revela la esencia de quién fue en vida.</p>
+                    <div class="animated-text testament-text grid md:grid-cols-2 gap-8 w-full mb-8">
+                        <div class="bg-black/20 p-6 rounded-lg border border-gray-700">
+                            <h3 class="font-serif text-2xl text-amber-200 mb-2">Testamentos Humanos</h3>
+                            <p class="text-left text-base">Pueden reflejar caprichos, como la mujer que dejó su fortuna a un perro, o amargura, como el hombre que retrasó la herencia de su familia por décadas. Muestran nuestras prioridades y afectos, a veces desordenados.</p>
+                        </div>
+                        <div class="bg-black/20 p-6 rounded-lg border border-amber-200">
+                            <h3 class="font-serif text-2xl text-amber-200 mb-2">El Testamento de Dios</h3>
+                            <p class="text-left text-base">Su voluntad, expresada en Su palabra, es el reflejo de quién es Él: un Dios bueno que desea lo mejor para nosotros. Su testamento no es un capricho, es una promesa de amor.</p>
+                        </div>
+                    </div>
+                    <p class="animated-text testament-text text-2xl font-serif italic text-amber-200">La voluntad de Dios siempre es buena, agradable y perfecta.</p>
+                </div>
+                <button id="testament-button" class="cta-button opacity-0 flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+        
+        <!-- Escena 10: La Ruta Perfecta (NUEVO ORDEN) -->
+        <div id="scene-route" class="scene">
+             <div class="scrollable-content-wrapper">
+                <div class="scrollable-content">
+                    <h2 class="animated-text route-text text-3xl md:text-5xl font-serif mb-8 text-amber-200">La Ruta Perfecta</h2>
+                    <p class="animated-text route-text text-xl md:text-2xl leading-relaxed">Existe una ruta que nos lleva al entendimiento: <strong>La Palabra de Dios, la oración y la comunión.</strong></p>
+                    <p class="animated-text route-text text-xl md:text-2xl leading-relaxed">Esta ruta nos da la confianza para entregar nuestras vidas rotas, frustraciones y heridas, porque escuchamos Su promesa:</p>
+                    <blockquote class="animated-text route-text text-2xl md:text-3xl italic my-4 border-l-4 border-amber-200 pl-4 text-left">“Venid a mí todos los que estáis trabajados y cargados, y yo os haré descansar.”<br><cite class="block text-right not-italic text-lg mt-2">— Mateo 11:28</cite></blockquote>
+                    <p class="animated-text route-text text-xl md:text-2xl leading-relaxed">Pero el entendimiento también nos prepara para saber que la respuesta no siempre es un "SÍ". El mismo Jesús, en Getsemaní, nos mostró el camino:</p>
+                    <blockquote class="animated-text route-text text-2xl md:text-3xl italic my-4 border-l-4 border-amber-200 pl-4 text-left">«Padre, si quieres, te pido que quites esta copa de sufrimiento de mí. Sin embargo, quiero que se haga tu voluntad, no la mía».<br><cite class="block text-right not-italic text-lg mt-2">— Lucas 22:42</cite></blockquote>
+                </div>
+                <button id="route-button" class="cta-button opacity-0 flex-shrink-0">Continuar</button>
+            </div>
+        </div>
+
+        <!-- Escena 11: Oración Final -->
+        <div id="scene-prayer" class="scene">
+             <div class="scrollable-content-wrapper">
+                 <div id="prayer-content" class="scrollable-content flex-grow">
+                     <h2 class="animated-text prayer-text text-3xl md:text-5xl font-serif mb-8 text-amber-200">La Oración es Fundamental</h2>
+                     <blockquote class="animated-text prayer-text text-2xl md:text-3xl italic my-4 border-l-4 border-amber-200 pl-4 text-left">«Pero tú, cuando ores, apártate a solas, cierra la puerta detrás de ti y ora a tu Padre en privado. Entonces tu Padre, quien todo lo ve, te recompensará».<br><cite class="block text-right not-italic text-lg mt-2">— Mateo 6:6</cite></blockquote>
+                     <p class="animated-text prayer-text text-xl md:text-2xl leading-relaxed">Busca intimidad con Dios y ora demostrando que lo conoces. Para conocerlo, debemos leer su palabra o escuchar su mensaje.</p>
+                     <div class="animated-text prayer-text w-full max-w-2xl aspect-video my-8">
+                        <iframe class="w-full h-full rounded-lg shadow-lg" src="https://www.youtube.com/embed/xe4KumGJJso" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                     </div>
+                 </div>
+                 <button id="prayer-restart-button" class="cta-button opacity-0 flex-shrink-0">Finalizar y Volver a Empezar</button>
+            </div>
+        </div>
+
+    </div>
+    
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        const doorsCol = collection(db, `/artifacts/${appId}/public/data/puertas`);
+        
+        const UNIVERSAL_KEYS = [
+            { name: "Oración", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 11.5V14m0-2.5c-.911 1.22-2.582 2.5-5 2.5-2.418 0-4.089-1.28-5-2.5m10 0c.911 1.22 2.582 2.5 5 2.5 2.418 0 4.089-1.28 5-2.5M3 14v6m18-6v6"></path></svg>` },
+            { name: "Consejo", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>` },
+            { name: "Amor", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"></path></svg>` },
+            { name: "Cuidado", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 3h.01"></path></svg>` },
+            { name: "Palabra", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>` },
+            { name: "Escucha", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v8m-4-5v5m-4-2v2m-2 4h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>` },
+            { name: "Ayuda", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>` },
+            { name: "Compañía", svg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>` }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            let appInitialized = false;
+
+            onAuthStateChanged(auth, (user) => {
+                if (user && !appInitialized) {
+                    appInitialized = true;
+                    initializeAppLogic(user);
+                }
+            });
+
+            const performAuth = async () => {
+                try {
+                    const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    if (token) {
+                        await signInWithCustomToken(auth, token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                } catch (error) {
+                    console.error("Error en la autenticación:", error);
+                }
+            };
+
+            performAuth();
+
+            function initializeAppLogic(user) {
+                const userId = user.uid;
+                let currentUserDoorId = null;
+
+                const container = document.getElementById('experience-container');
+                const scenes = document.querySelectorAll('.scene');
+                const startButton = document.getElementById('start-button');
+                const door = document.getElementById('door');
+                const doorHandle = document.getElementById('door-handle');
+                const doorText = document.getElementById('door-text');
+                const roomSelectionContainer = document.getElementById('room-selection-container');
+                const metaphorButton = document.getElementById('metaphor-button');
+                const invitationButton = document.getElementById('invitation-button');
+                const routeButton = document.getElementById('route-button');
+                const revelationContinueButton = document.getElementById('revelation-continue-button');
+                const kingdomButton = document.getElementById('kingdom-button');
+                const testamentButton = document.getElementById('testament-button');
+                const willContinueButton = document.getElementById('will-continue-button');
+                const prayerRestartButton = document.getElementById('prayer-restart-button');
+                const doorsContainer = document.getElementById('doors-container');
+                const keysContainer = document.getElementById('keys-container');
+                const hopeActionText = document.getElementById('hope-action-text');
+
+                let knockCount = 0;
+                let selectedKey = null;
+
+                // --- Lógica de Sonido (Tone.js) ---
+                const synth = new Tone.MembraneSynth().toDestination();
+                const pluckSynth = new Tone.PluckSynth().toDestination();
+                const reverb = new Tone.Reverb({ decay: 4, preDelay: 0.01 }).toDestination();
+                const celestialSynth = new Tone.PolySynth(Tone.FMSynth, {
+                    harmonicity: 3.01, modulationIndex: 14,
+                    envelope: { attack: 0.2, decay: 0.3, sustain: 0.1, release: 1.2 },
+                    modulationEnvelope: { attack: 0.01, decay: 0.5, sustain: 0.2, release: 0.1 }
+                }).connect(reverb);
+                celestialSynth.volume.value = -8;
+                let isKnockSoundPlaying = false;
+
+                async function playSound(action) {
+                    if (Tone.context.state !== 'running') await Tone.start();
+                    if (action === 'knock' && !isKnockSoundPlaying) {
+                        isKnockSoundPlaying = true;
+                        synth.triggerAttackRelease("C2", "8n", Tone.now());
+                        setTimeout(() => { isKnockSoundPlaying = false; }, 250);
+                    }
+                    if (action === 'click') { pluckSynth.triggerAttackRelease("C5", "50n"); }
+                    if (action === 'celestial') { celestialSynth.triggerAttackRelease(["C5", "E5", "G5", "B5"], "2n"); }
+                }
+
+                function showScene(index) {
+                    scenes.forEach((scene, i) => scene.classList.toggle('active', i === index));
+                    runSceneLogic(index);
+                }
+
+                function runSceneLogic(index) {
+                     const sceneConfig = [
+                        { color: '#1a1a1a' }, // 0: Intro
+                        { color: '#1a1a1a', action: () => setTimeout(() => doorText.style.opacity = '1', 500) }, // 1: Door
+                        { color: '#1a2a44', action: () => animateTextContent('.metaphor-text', metaphorButton, 2500) }, // 2: Metaphor
+                        { color: '#1a2a44' }, // 3: Invitation
+                        { color: '#f0f0f0' }, // 4: Create Door
+                        { color: null, action: setupHopeScene }, // 5: Hope
+                        { color: '#4a2a44' }, // 6: Revelation
+                        { color: '#2a2a3a' }, // 7: Kingdom
+                        { color: '#5a4a44', action: () => animateTextContent('.will-text', willContinueButton, 3000) }, // 8: Will
+                        { color: '#3a2a3a', action: () => animateTextContent('.testament-text', testamentButton, 2500) }, // 9: Testament
+                        { color: '#3a3a4a', action: () => animateTextContent('.route-text', routeButton, 2500) }, // 10: Route
+                        { color: '#4a4a5a', action: () => animateTextContent('.prayer-text', prayerRestartButton, 2500) } // 11: Prayer
+                    ];
+                    
+                    const config = sceneConfig[index];
+                    if (config) {
+                        if (config.color) container.style.backgroundColor = config.color;
+                        if (config.action) config.action();
+                    }
+                }
+
+                function animateTextContent(selector, button, delay) {
+                    const content = document.querySelectorAll(selector);
+                    const btn = button;
+                    content.forEach(el => {
+                        el.classList.remove('visible');
+                        el.style.opacity = '0';
+                    });
+                    btn.style.opacity = '0';
+                    content.forEach((el, i) => {
+                        setTimeout(() => {
+                            el.style.opacity = '1';
+                            el.classList.add('visible');
+                        }, i * delay);
+                    });
+                    setTimeout(() => btn.style.opacity = '1', content.length * delay);
+                }
+
+                let unsubscribeDoors;
+                function setupHopeScene() {
+                    container.style.backgroundColor = '#1b2735';
+                    doorsContainer.innerHTML = '';
+                    keysContainer.innerHTML = '';
+                    UNIVERSAL_KEYS.forEach(key => {
+                        const keyEl = document.createElement('div');
+                        keyEl.className = 'universal-key';
+                        keyEl.draggable = true;
+                        const updatedSvg = key.svg.replace('class="w-6 h-6"', 'class="w-8 h-8"');
+                        keyEl.innerHTML = `${updatedSvg}<span class="text-sm mt-2">${key.name}</span>`;
+                        keyEl.addEventListener('dragstart', e => {
+                            e.dataTransfer.setData('text/plain', key.name);
+                            setTimeout(() => keyEl.classList.add('opacity-20'), 0);
+                        });
+                        keyEl.addEventListener('dragend', () => keyEl.classList.remove('opacity-20'));
+                        keysContainer.appendChild(keyEl);
+                    });
+
+                    if (unsubscribeDoors) unsubscribeDoors();
+                    unsubscribeDoors = onSnapshot(doorsCol, snapshot => {
+                        snapshot.docChanges().forEach(change => {
+                            const doorData = change.doc.data();
+                            const doorId = change.doc.id;
+                            let el = document.getElementById(doorId);
+                            if (change.type === 'added' && !doorData.isOpen) {
+                                if (!el) createDoorElement(doorId, doorData);
+                            } else if (change.type === 'modified' && doorData.isOpen) {
+                                if (el) el.classList.add('opened');
+                            } else if (change.type === 'removed') {
+                                if (el) el.remove();
+                            }
+                        });
+                    });
+                }
+                
+                function createDoorElement(id, data) {
+                    const doorEl = document.createElement('div');
+                    doorEl.id = id;
+                    doorEl.className = 'user-door';
+                    doorEl.innerHTML = `<div class="hope-door"><div class="hope-door-handle"></div></div><span class="user-door-text">${data.doorName}</span>`;
+                    if (id === currentUserDoorId) {
+                        doorEl.classList.add('is-mine');
+                        doorEl.addEventListener('dragover', e => { e.preventDefault(); doorEl.classList.add('drag-over'); });
+                        doorEl.addEventListener('dragleave', () => doorEl.classList.remove('drag-over'));
+                        doorEl.addEventListener('drop', async e => {
+                            e.preventDefault();
+                            doorEl.classList.remove('drag-over');
+                            const keyName = e.dataTransfer.getData('text/plain');
+                            if (!keyName || doorEl.classList.contains('is-opening')) return;
+                            doorEl.classList.add('is-opening');
+                            playSound('celestial');
+                            setTimeout(async () => {
+                                const doorRef = doc(db, `/artifacts/${appId}/public/data/puertas`, id);
+                                await updateDoc(doorRef, { isOpen: true, openedWith: keyName });
+                                setTimeout(() => showScene(6), 1000); 
+                            }, 1500);
+                        });
+                    }
+                    doorsContainer.appendChild(doorEl);
+                }
+
+                // --- Event Listeners ---
+                startButton.addEventListener('click', () => showScene(1));
+                door.addEventListener('click', () => {
+                    playSound('knock');
+                    if (knockCount < 2) {
+                        knockCount++;
+                        doorText.textContent = knockCount === 1 ? "Golpeas. Pero nadie responde." : "Quizás la respuesta no está en golpear...";
+                        if (knockCount === 2) {
+                            setTimeout(() => {
+                                doorHandle.classList.add('glow');
+                                doorText.textContent = "La manija... siempre ha estado de tu lado.";
+                            }, 2000);
+                        }
+                    }
+                });
+
+                doorHandle.addEventListener('click', e => {
+                    if (doorHandle.classList.contains('glow')) {
+                        e.stopPropagation();
+                        playSound('click');
+                        playSound('celestial');
+                        door.classList.add('door-open-animation');
+                        setTimeout(() => showScene(2), 1500);
+                    }
+                });
+                
+                metaphorButton.addEventListener('click', () => showScene(3));
+                invitationButton.addEventListener('click', () => showScene(4));
+
+                const rooms = ["La Habitación del miedo", "La Habitación de la culpa y el pasado", "La Habitación de la comodidad", "La Habitación de la incredulidad", "La Habitación de las pruebas y el sufrimiento", "La Habitación de las relaciones rotas", "La Habitación del propósito"];
+                rooms.forEach(roomName => {
+                    const roomButton = document.createElement('button');
+                    roomButton.className = 'room-button';
+                    roomButton.textContent = roomName;
+                    roomButton.addEventListener('click', async () => {
+                        document.querySelectorAll('.room-button').forEach(btn => btn.disabled = true);
+                        try {
+                            const docRef = await addDoc(doorsCol, { doorName: roomName, creatorId: userId, isOpen: false, createdAt: serverTimestamp() });
+                            currentUserDoorId = docRef.id;
+                            showScene(5);
+                        } catch (error) {
+                            console.error("Error al crear la puerta:", error);
+                        } finally {
+                            document.querySelectorAll('.room-button').forEach(btn => btn.disabled = false);
+                        }
+                    });
+                    roomSelectionContainer.appendChild(roomButton);
+                });
+                
+                revelationContinueButton.addEventListener('click', () => showScene(7));
+                kingdomButton.addEventListener('click', () => showScene(8));
+                willContinueButton.addEventListener('click', () => showScene(9));
+                testamentButton.addEventListener('click', () => showScene(10));
+                routeButton.addEventListener('click', () => showScene(11));
+                
+                prayerRestartButton.addEventListener('click', () => {
+                    knockCount = 0;
+                    currentUserDoorId = null;
+                    selectedKey = null;
+                    if(unsubscribeDoors) unsubscribeDoors();
+                    
+                    const doorEl = document.getElementById('door');
+                    doorEl.classList.remove('door-open-animation');
+                    doorEl.style.animation = 'none';
+                    void doorEl.offsetWidth; 
+                    doorEl.removeAttribute('style'); 
+                    doorHandle.classList.remove('glow');
+                    doorText.textContent = "Estás frente a una puerta.";
+
+                    document.querySelectorAll('.animated-text').forEach(p => {
+                        p.classList.remove('visible');
+                        p.style.opacity = '0';
+                    });
+                    document.querySelectorAll('.cta-button').forEach(btn => {
+                        if (btn.id !== 'start-button' && btn.id !== 'invitation-button') {
+                            btn.style.opacity = '0';
+                        }
+                    });
+
+                    showScene(0);
+                });
+                
+                document.querySelectorAll('.accordion-header').forEach(header => {
+                    header.addEventListener('click', () => {
+                        const accordionItem = header.parentElement;
+                        document.querySelectorAll('.accordion-item').forEach(item => {
+                            if (item !== accordionItem) item.classList.remove('active');
+                        });
+                        accordionItem.classList.toggle('active');
+                    });
+                });
+
+                showScene(0);
+            }
+        });
+    </script>
+</body>
+</html>
+
+	
